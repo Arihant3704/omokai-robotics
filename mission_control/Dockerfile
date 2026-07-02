@@ -23,6 +23,7 @@ RUN pip install --no-cache-dir torch torchvision --index-url https://download.py
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 RUN pip install --no-cache-dir --no-deps mavsdk==3.15.3
+RUN pip install --no-cache-dir -U "protobuf>=6.31.1"
 
 # Copy source — all modules needed at runtime
 COPY mission_control/ ./mission_control/

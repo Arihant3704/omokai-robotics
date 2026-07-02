@@ -51,12 +51,18 @@ async def _fly_mission(mission: MissionV1, mavsdk_port: int = 14540, mavsdk_serv
     # When running inside Docker: MAVSDK_PORT should be 14540 and the container must
     # expose its own outbound path (or use socat/routing). For host-side runs, 14540 works.
     px4_host = os.environ.get("PX4_HOST", "127.0.0.1")
+    if px4_host == "px4-sitl-1":
+        if mission.vehicle_id == "drone_2":
+            px4_host = "px4-sitl-2"
+        elif mission.vehicle_id == "drone_3":
+            px4_host = "px4-sitl-3"
     address_mode = os.environ.get("PX4_ADDRESS_MODE", "udpout")
     drone = System(port=mavsdk_server_port)
-    address = f"{address_mode}://{px4_host}:{mavsdk_port}"
-    if address_mode == "udp" and (not px4_host or px4_host == "127.0.0.1"):
+    if address_mode == "udp":
         address = f"udp://:{mavsdk_port}"
-    logger.info(f"[Executor] Connecting to PX4 SITL at {address}")
+    else:
+        address = f"{address_mode}://{px4_host}:{mavsdk_port}"
+    logger.info(f"Connecting to PX4 SITL at {address}")
     await drone.connect(system_address=address)
 
     _log_event(mission.mission_id, "connecting", {"address": address})

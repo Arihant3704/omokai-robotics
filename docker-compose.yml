@@ -34,13 +34,21 @@ x-px4-base: &px4-base
       mav = open(mav_path).read()
       instance = os.environ.get('PX4_INSTANCE', '0')
       mav = mav.replace('#!/bin/sh', '#!/bin/sh\npx4_instance=' + instance + '\nparam set MAV_0_BROADCAST 1\nparam set MAV_1_BROADCAST 1\nparam set MAV_2_BROADCAST 1')
-      try:
-          out = subprocess.check_output("ip route show default", shell=True).decode()
-          gateway = out.split("via")[1].strip().split()[0]
-      except Exception:
-          gateway = "172.18.0.1"
-      mav = mav.replace('mavlink start -x -u $$udp_offboard_port_local -r 4000000 -f -m onboard -o $$udp_offboard_port_remote', 'mavlink start -x -u $$udp_offboard_port_local -r 4000000 -t ' + gateway + ' -f -m onboard -o $$udp_offboard_port_remote')
-      mav = mav.replace('mavlink start -x -u $$udp_gcs_port_local -r 4000000 -f', 'mavlink start -x -u $$udp_gcs_port_local -r 4000000 -t ' + gateway + ' -f')
+      import socket, time
+      for _ in range(60):
+          try:
+              target_ip = socket.gethostbyname('mission-control')
+              break
+          except Exception:
+              time.sleep(1)
+      else:
+          try:
+              out = subprocess.check_output("ip route show default", shell=True).decode()
+              target_ip = out.split("via")[1].strip().split()[0]
+          except Exception:
+              target_ip = "172.18.0.1"
+      mav = mav.replace('mavlink start -x -u $$udp_offboard_port_local -r 4000000 -f -m onboard -o $$udp_offboard_port_remote', 'mavlink start -x -u $$udp_offboard_port_local -r 4000000 -t ' + target_ip + ' -f -m onboard -o $$udp_offboard_port_remote')
+      mav = mav.replace('mavlink start -x -u $$udp_gcs_port_local -r 4000000 -f', 'mavlink start -x -u $$udp_gcs_port_local -r 4000000 -t ' + target_ip + ' -f')
       open(mav_path, 'w').write(mav)
       sim_path = '/root/Firmware/ROMFS/px4fmu_common/init.d-posix/px4-rc.simulator'
       sim = open(sim_path).read()
@@ -115,6 +123,7 @@ services:
       - DETECTION_DIR=/detections
       - PX4_HOST=px4-sitl-1   # Docker service hostname for MAVSDK connection
       - MAVSDK_PORT=14580      # PX4 offboard API port
+      - PX4_ADDRESS_MODE=udp
       - PYTHONPATH=/app        # so formation/ and detector/ imports resolve
     volumes:
       - logs:/logs
@@ -173,6 +182,7 @@ services:
       - LOG_DIR=/logs
       - PX4_HOST=px4-sitl-1
       - MAVSDK_PORT=14580
+      - PX4_ADDRESS_MODE=udp
       - PYTHONPATH=/app
       - WEB_PORT=5000
     ports:
