@@ -1,0 +1,45 @@
+__pycache__/
+*.pyc
+*.pyo
+
+# Virtual environment
+.venv/
+
+# Secrets
+.env
+
+# Runtime outputs
+logs/
+detections/
+
+# Demo videos (tracked as placeholders only)
+demo/*.mp4
+
+# Build artifacts
+*.egg-info/
+dist/
+build/
+.pytest_cache/
+
+# Model weights (too large for git; auto-downloaded)
+detector/models/*.pt
+detector/models/*.onnx
+
+# Web UI cache
+*.pyc
+instance/
+
+# Editor
+.vscode/
+.idea/
+*.swp
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Simulation temporary files and logs
+gazebo_dir_drone_*/
+rootfs_drone_*/
+/*.mp4

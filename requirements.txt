@@ -1,0 +1,32 @@
+# ─────────────────────────────────────────────────────────────────────────────
+# Omokai Robotics — Python Dependencies
+# Pinned versions for reproducibility
+# ─────────────────────────────────────────────────────────────────────────────
+
+# LLM providers (install at least one)
+google-generativeai>=0.8.0
+openai==1.51.0
+
+# Schema validation
+pydantic==2.9.2
+
+# gRPC connection
+grpcio
+
+# Vision AI
+ultralytics==8.3.0
+opencv-python==4.10.0.84
+numpy==1.26.4
+
+# Utilities
+python-dotenv==1.0.1
+requests==2.32.3
+
+# Web UI
+flask>=3.0.0
+
+# Note: mavsdk is installed with --no-deps to prevent protobuf version conflicts.
+# See setup.sh or Dockerfile for installation.
+
+# Testing
+pytest>=9.0.0

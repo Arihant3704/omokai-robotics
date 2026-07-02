@@ -1,0 +1,148 @@
+<?xml version="1.0" ?>
+<!--
+  Omokai Multi-Drone World — Gazebo Harmonic (SDF 1.9)
+  3 spawn pads arranged in a wedge with 10m spacing.
+  Supports 3 simultaneous PX4 SITL instances.
+  Pad A (0,0):  drone_1 — leader
+  Pad B (-5,3): drone_2 — follower left
+  Pad C (-5,-3):drone_3 — follower right
+-->
+<sdf version="1.9">
+  <world name="omokai_multi_drone">
+
+    <!-- Physics -->
+    <physics name="1ms" type="ignored">
+      <max_step_size>0.001</max_step_size>
+      <real_time_factor>1.0</real_time_factor>
+    </physics>
+
+    <plugin filename="gz-sim-physics-system"         name="gz::sim::systems::Physics"/>
+    <plugin filename="gz-sim-sensors-system"         name="gz::sim::systems::Sensors">
+      <render_engine>ogre2</render_engine>
+    </plugin>
+    <plugin filename="gz-sim-scene-broadcaster-system" name="gz::sim::systems::SceneBroadcaster"/>
+    <plugin filename="gz-sim-user-commands-system"   name="gz::sim::systems::UserCommands"/>
+
+    <!-- Sun -->
+    <light name="sun" type="directional">
+      <cast_shadows>true</cast_shadows>
+      <pose>0 0 10 0 0 0</pose>
+      <diffuse>0.9 0.9 0.85 1</diffuse>
+      <specular>0.3 0.3 0.3 1</specular>
+      <direction>-0.5 0.1 -0.9</direction>
+    </light>
+
+    <!-- Ground plane -->
+    <model name="ground_plane">
+      <static>true</static>
+      <link name="link">
+        <collision name="collision">
+          <geometry><plane><normal>0 0 1</normal><size>600 600</size></plane></geometry>
+        </collision>
+        <visual name="visual">
+          <geometry><plane><normal>0 0 1</normal><size>600 600</size></plane></geometry>
+          <material>
+            <ambient>0.28 0.35 0.28 1</ambient>
+            <diffuse>0.38 0.45 0.38 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+
+    <!-- ── Landing Pad A (drone_1 — leader) at 0,0 ── -->
+    <model name="pad_A">
+      <static>true</static>
+      <pose>0 0 0.01 0 0 0</pose>
+      <link name="link">
+        <visual name="v">
+          <geometry><cylinder><radius>1.2</radius><length>0.05</length></cylinder></geometry>
+          <material><ambient>0.2 0.6 1.0 1</ambient><diffuse>0.2 0.6 1.0 1</diffuse></material>
+        </visual>
+      </link>
+    </model>
+    <model name="pad_A_label">
+      <static>true</static>
+      <pose>0 0 0.1 0 0 0</pose>
+      <link name="link">
+        <visual name="v">
+          <geometry><box><size>0.6 0.15 0.05</size></box></geometry>
+          <material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse></material>
+        </visual>
+      </link>
+    </model>
+
+    <!-- ── Landing Pad B (drone_2 — follower left) at -5,3 ── -->
+    <model name="pad_B">
+      <static>true</static>
+      <pose>-5 3 0.01 0 0 0</pose>
+      <link name="link">
+        <visual name="v">
+          <geometry><cylinder><radius>1.2</radius><length>0.05</length></cylinder></geometry>
+          <material><ambient>0.2 1.0 0.4 1</ambient><diffuse>0.2 1.0 0.4 1</diffuse></material>
+        </visual>
+      </link>
+    </model>
+
+    <!-- ── Landing Pad C (drone_3 — follower right) at -5,-3 ── -->
+    <model name="pad_C">
+      <static>true</static>
+      <pose>-5 -3 0.01 0 0 0</pose>
+      <link name="link">
+        <visual name="v">
+          <geometry><cylinder><radius>1.2</radius><length>0.05</length></cylinder></geometry>
+          <material><ambient>1.0 0.5 0.1 1</ambient><diffuse>1.0 0.5 0.1 1</diffuse></material>
+        </visual>
+      </link>
+    </model>
+
+    <!-- ── Waypoint markers for the sweep area ── -->
+    <model name="wp_north">
+      <static>true</static>
+      <pose>40 0 0 0 0 0</pose>
+      <link name="link">
+        <visual name="v">
+          <geometry><cylinder><radius>0.3</radius><length>2.0</length></cylinder></geometry>
+          <material><ambient>1 0.8 0 1</ambient><diffuse>1 0.8 0 1</diffuse></material>
+        </visual>
+      </link>
+    </model>
+
+    <model name="wp_northeast">
+      <static>true</static>
+      <pose>40 20 0 0 0 0</pose>
+      <link name="link">
+        <visual name="v">
+          <geometry><cylinder><radius>0.3</radius><length>2.0</length></cylinder></geometry>
+          <material><ambient>1 0.8 0 1</ambient><diffuse>1 0.8 0 1</diffuse></material>
+        </visual>
+      </link>
+    </model>
+
+    <model name="wp_northwest">
+      <static>true</static>
+      <pose>40 -20 0 0 0 0</pose>
+      <link name="link">
+        <visual name="v">
+          <geometry><cylinder><radius>0.3</radius><length>2.0</length></cylinder></geometry>
+          <material><ambient>1 0.8 0 1</ambient><diffuse>1 0.8 0 1</diffuse></material>
+        </visual>
+      </link>
+    </model>
+
+    <!-- ── Obstacle (tests collision separation) ── -->
+    <model name="obstacle">
+      <static>true</static>
+      <pose>20 0 2 0 0 0</pose>
+      <link name="link">
+        <collision name="c">
+          <geometry><box><size>3 3 4</size></box></geometry>
+        </collision>
+        <visual name="v">
+          <geometry><box><size>3 3 4</size></box></geometry>
+          <material><ambient>0.7 0.2 0.2 1</ambient><diffuse>0.7 0.2 0.2 1</diffuse></material>
+        </visual>
+      </link>
+    </model>
+
+  </world>
+</sdf>

@@ -1,0 +1,185 @@
+# ─────────────────────────────────────────────────────────────────────────────
+# Omokai Robotics — Docker Compose
+# Usage:
+#   export GEMINI_API_KEY=your_key
+#   docker compose up                    # single drone core task
+#   docker compose --profile multi up    # 3-drone formation
+#   docker compose --profile vision up   # vision + follower
+# ─────────────────────────────────────────────────────────────────────────────
+
+networks:
+  omokai-net:
+    driver: bridge
+
+volumes:
+  logs:
+  detections:
+
+x-px4-base: &px4-base
+  image: jonasvautherin/px4-gazebo-headless:1.14.3
+  networks: [omokai-net]
+  entrypoint:
+    - /bin/bash
+    - -c
+    - |
+      cat << 'EOF' > /tmp/fix.py
+      import os
+      import subprocess
+      cm_path = '/root/Firmware/ROMFS/CMakeLists.txt'
+      cm = open(cm_path).read()
+      cm = cm.replace('set(romfs_copy_stamp $${CMAKE_CURRENT_BINARY_DIR}/romfs_copy.stamp)', 'file(WRITE $${CMAKE_CURRENT_BINARY_DIR}/clean_romfs.py "import shutil, os\\nd = \'$${romfs_gen_root_dir}\'\\nif os.path.exists(d):\\n    for x in os.listdir(d):\\n        p = os.path.join(d, x)\\n        if os.path.isdir(p):\\n            shutil.rmtree(p)\\n        else:\\n            os.unlink(p)\\n")\nset(romfs_copy_stamp $${CMAKE_CURRENT_BINARY_DIR}/romfs_copy.stamp)')
+      cm = cm.replace('COMMAND $${CMAKE_COMMAND} -E remove_directory $${romfs_gen_root_dir}/*', 'COMMAND $${PYTHON_EXECUTABLE} $${CMAKE_CURRENT_BINARY_DIR}/clean_romfs.py')
+      open(cm_path, 'w').write(cm)
+      mav_path = '/root/Firmware/ROMFS/px4fmu_common/init.d-posix/px4-rc.mavlink'
+      mav = open(mav_path).read()
+      instance = os.environ.get('PX4_INSTANCE', '0')
+      mav = mav.replace('#!/bin/sh', '#!/bin/sh\npx4_instance=' + instance + '\nparam set MAV_0_BROADCAST 1\nparam set MAV_1_BROADCAST 1\nparam set MAV_2_BROADCAST 1')
+      try:
+          out = subprocess.check_output("ip route show default", shell=True).decode()
+          gateway = out.split("via")[1].strip().split()[0]
+      except Exception:
+          gateway = "172.18.0.1"
+      mav = mav.replace('mavlink start -x -u $$udp_offboard_port_local -r 4000000 -f -m onboard -o $$udp_offboard_port_remote', 'mavlink start -x -u $$udp_offboard_port_local -r 4000000 -t ' + gateway + ' -f -m onboard -o $$udp_offboard_port_remote')
+      mav = mav.replace('mavlink start -x -u $$udp_gcs_port_local -r 4000000 -f', 'mavlink start -x -u $$udp_gcs_port_local -r 4000000 -t ' + gateway + ' -f')
+      open(mav_path, 'w').write(mav)
+      sim_path = '/root/Firmware/ROMFS/px4fmu_common/init.d-posix/px4-rc.simulator'
+      sim = open(sim_path).read()
+      sim = sim.replace('simulator_tcp_port=$$((4560+px4_instance))', 'simulator_tcp_port=4560')
+      open(sim_path, 'w').write(sim)
+      run_path = '/root/Firmware/Tools/simulation/gazebo-classic/sitl_run.sh'
+      run_sh = open(run_path).read()
+      run_sh = run_sh.replace(r'sitl_command="\"$$sitl_bin\" $$no_pxh \"$$build_path\"/etc"', 'if [ -n "$$PX4_INSTANCE" ]; then\n' + r'    sitl_command="\"$$sitl_bin\" $$no_pxh -i $$PX4_INSTANCE \"$$build_path\"/etc"' + '\nelse\n' + r'    sitl_command="\"$$sitl_bin\" $$no_pxh \"$$build_path\"/etc"' + '\nfi')
+      open(run_path, 'w').write(run_sh)
+      EOF
+      rm -f /tmp/.X99-lock /tmp/.X11-unix/X99 && python3 /tmp/fix.py && exec /root/entrypoint.sh
+  environment:
+    - PX4_HOME_LAT=47.3977419
+    - PX4_HOME_LON=8.5455935
+    - PX4_HOME_ALT=488
+  restart: on-failure
+
+services:
+  # ── PX4 SITL Drone 1 (always running) ────────────────────────────────────
+  px4-sitl-1:
+    <<: *px4-base
+    container_name: px4_drone_1
+    environment:
+      - PX4_HOME_LAT=47.3977419
+      - PX4_HOME_LON=8.5455935
+      - PX4_HOME_ALT=488
+      - PX4_INSTANCE=0
+    ports:
+      - "14580:14580/udp"   # MAVSDK offboard API port ← connect here
+      - "18570:18570/udp"   # PX4 GCS UDP port
+
+  # ── PX4 SITL Drone 2 (multi-agent profile) ───────────────────────────────
+  px4-sitl-2:
+    <<: *px4-base
+    container_name: px4_drone_2
+    profiles: [multi]
+    environment:
+      - PX4_HOME_LAT=47.3978
+      - PX4_HOME_LON=8.5456
+      - PX4_HOME_ALT=488
+      - PX4_INSTANCE=1
+    ports:
+      - "14581:14581/udp"   # MAVSDK offboard API port for drone 2
+      - "18571:18571/udp"   # GCS port for drone 2
+
+  # ── PX4 SITL Drone 3 (multi-agent profile) ───────────────────────────────
+  px4-sitl-3:
+    <<: *px4-base
+    container_name: px4_drone_3
+    profiles: [multi]
+    environment:
+      - PX4_HOME_LAT=47.3979
+      - PX4_HOME_LON=8.5457
+      - PX4_HOME_ALT=488
+      - PX4_INSTANCE=2
+    ports:
+      - "14582:14582/udp"   # MAVSDK offboard API port for drone 3
+      - "18572:18572/udp"   # GCS port for drone 3
+
+  # ── Mission Control ───────────────────────────────────────────────────────
+  mission-control:
+    build:
+      context: .
+      dockerfile: mission_control/Dockerfile
+    container_name: omokai_mission_control
+    networks: [omokai-net]
+    environment:
+      - GEMINI_API_KEY=${GEMINI_API_KEY:-}
+      - OPENAI_API_KEY=${OPENAI_API_KEY:-}
+      - LLM_PROVIDER=${LLM_PROVIDER:-gemini}
+      - LOG_DIR=/logs
+      - DETECTION_DIR=/detections
+      - PX4_HOST=px4-sitl-1   # Docker service hostname for MAVSDK connection
+      - MAVSDK_PORT=14580      # PX4 offboard API port
+      - PYTHONPATH=/app        # so formation/ and detector/ imports resolve
+    volumes:
+      - logs:/logs
+      - detections:/detections
+    depends_on:
+      - px4-sitl-1
+    stdin_open: true
+    tty: true
+    # Override CMD to pass a prompt:
+    # docker compose run mission-control "Patrol the perimeter loop twice at 15 m"
+
+  # ── YOLO Detector (vision profile) ───────────────────────────────────────
+  yolo-detector:
+    build:
+      context: .
+      dockerfile: detector/Dockerfile
+    container_name: omokai_detector
+    profiles: [vision]
+    networks: [omokai-net]
+    environment:
+      - TRACK_TARGET=${TRACK_TARGET:-person}
+      - CONFIDENCE_THRESHOLD=${CONFIDENCE_THRESHOLD:-0.5}
+      - DETECTION_DIR=/detections
+    volumes:
+      - detections:/detections
+    depends_on:
+      - px4-sitl-1
+
+  # ── YOLO Follower (vision profile) ───────────────────────────────────────
+  yolo-follower:
+    build:
+      context: .
+      dockerfile: detector/Dockerfile
+    container_name: omokai_follower
+    profiles: [vision]
+    networks: [omokai-net]
+    environment:
+      - MAVSDK_PORT=14580     # PX4 offboard API port
+      - PX4_HOST=px4-sitl-1   # Docker service hostname
+    command: ["python", "follower_node.py"]
+    depends_on:
+      - yolo-detector
+      - px4-sitl-1
+
+  # ── Web UI (optional) ─────────────────────────────────────────────────────
+  web-ui:
+    build:
+      context: .
+      dockerfile: mission_control/Dockerfile
+    container_name: omokai_web_ui
+    profiles: [web]
+    networks: [omokai-net]
+    environment:
+      - GEMINI_API_KEY=${GEMINI_API_KEY:-}
+      - LLM_PROVIDER=${LLM_PROVIDER:-mock}
+      - LOG_DIR=/logs
+      - PX4_HOST=px4-sitl-1
+      - MAVSDK_PORT=14580
+      - PYTHONPATH=/app
+      - WEB_PORT=5000
+    ports:
+      - "5000:5000"
+    volumes:
+      - logs:/logs
+      - detections:/detections
+    depends_on:
+      - px4-sitl-1
+    command: ["python", "web_ui.py"]

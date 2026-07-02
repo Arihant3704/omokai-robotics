@@ -1,0 +1,63 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.backends.legacy:build"
+
+[project]
+name            = "omokai-robotics"
+version         = "1.0.0"
+description     = "NL-controlled drone system: prompt → LLM → validated JSON → PX4 SITL"
+readme          = "README.md"
+license         = {text = "MIT"}
+requires-python = ">=3.10"
+authors         = [{name = "Omokai Robotics Engineering"}]
+keywords        = ["drone", "PX4", "MAVSDK", "LLM", "robotics", "ROS2", "SITL"]
+classifiers     = [
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+    "Topic :: Scientific/Engineering :: Physics",
+]
+
+dependencies = [
+    "pydantic>=2.9",
+    "google-generativeai>=0.8",
+    "openai>=1.50",
+    "python-dotenv>=1.0",
+    "requests>=2.32",
+    "grpcio",
+]
+
+[project.optional-dependencies]
+vision = [
+    "ultralytics>=8.3",
+    "opencv-python>=4.10",
+    "numpy>=1.26",
+]
+flight = [
+    "mavsdk>=3.15",
+]
+web = [
+    "flask>=3.0",
+]
+dev = [
+    "pytest>=9.0",
+    "pyflakes",
+]
+all = [
+    "omokai-robotics[vision,flight,web,dev]",
+]
+
+[project.scripts]
+omokai      = "mission_control.cli:main"
+omokai-web  = "mission_control.web_ui:main"
+
+[tool.pytest.ini_options]
+testpaths   = ["mission_control/tests"]
+addopts     = "-p no:launch_testing -p no:launch -p no:launch_ros -p no:launch_testing_ros"
+
+[tool.setuptools.packages.find]
+where   = ["."]
+include = ["mission_control*", "formation*", "detector*"]
+
+[tool.setuptools.package-data]
+"*" = ["*.json", "*.yaml", "*.sdf"]
